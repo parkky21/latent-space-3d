@@ -31,28 +31,9 @@ function selectedWord() {
   return state.userWords.find((w) => w.id === state.selectedId) ?? null;
 }
 
-// resolve a neighbor list to cloud coordinates for the 3D overlay
-function resolveNeighbors(list, selfText, limit = 5) {
-  const out = [];
-  for (const n of list) {
-    if (n.word === selfText) continue;
-    const p = state.cloudByWord.get(n.word);
-    if (p) out.push({ word: n.word, xyz: p.xyz });
-    if (out.length >= limit) break;
-  }
-  return out;
-}
-
 function refreshViews() {
   const sel = selectedWord();
-  const overlay = sel
-    ? {
-        origin: sel.xyz,
-        n384: resolveNeighbors(sel.neighbors_384, sel.text),
-        n3d: resolveNeighbors(sel.neighbors_3d, sel.text),
-      }
-    : null;
-  if (scene3D) scene3D.update(state.userWords, state.selectedId, overlay);
+  if (scene3D) scene3D.update(state.userWords, state.selectedId);
   for (const key of Object.keys(planes)) planes[key].update(state.userWords, state.selectedId);
   renderWordList();
   renderNeighborPanel(sel);

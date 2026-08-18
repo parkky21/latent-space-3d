@@ -56,6 +56,14 @@ export function createPlane(canvas, axes, cloudPoints, onClick) {
     for (const w of currentUserWords) {
       const [x, y] = toPx(w.xyz[ai], w.xyz[aj]);
       const isSel = w.id === currentSelectedId;
+      ctx.strokeStyle = w.color;
+      ctx.globalAlpha = isSel ? 0.7 : 0.35;
+      ctx.lineWidth = isSel ? 1.6 : 1;
+      ctx.beginPath();
+      ctx.moveTo(size / 2, size / 2);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(x, y, isSel ? 6 : 4.5, 0, Math.PI * 2);
       ctx.fillStyle = w.color;

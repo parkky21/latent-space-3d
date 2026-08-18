@@ -6,9 +6,6 @@ export const CEFR_RAMP = {
   A1: '#2c4a7d', A2: '#3a62a3', B1: '#4a7bc4',
   B2: '#6295dd', C1: '#86b3ef', C2: '#b3d3fa',
 };
-const LINK_384 = 0x74a7e8;  // dashed: where the word's true neighbors actually sit
-const LINK_3D = 0xc9a15a;   // solid: what the 3-d squeeze put next to it
-
 function makeDotTexture() {
   // crisp filled circle with a short soft edge -- no additive glow mush
   const s = 64;
@@ -134,8 +131,7 @@ export function createScene3D(container, cloudPoints) {
   scene.add(cloudMesh);
 
   const userGroup = new THREE.Group();
-  const overlayGroup = new THREE.Group();
-  scene.add(userGroup, overlayGroup);
+  scene.add(userGroup);
 
   function render() {
     controls.update();
@@ -153,37 +149,24 @@ export function createScene3D(container, cloudPoints) {
   });
   resizeObserver.observe(container);
 
-  function addLink(from, to, color, dashed) {
-    const mat = dashed
-      ? new THREE.LineDashedMaterial({ color, transparent: true, opacity: 0.85, dashSize: 0.045, gapSize: 0.03 })
-      : new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 });
-    const g = new THREE.BufferGeometry().setFromPoints([from, to]);
-    const line = new THREE.Line(g, mat);
-    if (dashed) line.computeLineDistances();
-    overlayGroup.add(line);
-  }
-
-  function addNeighborMarker(pos, word, colorHex, cssColor, idx = 0) {
-    const m = new THREE.Mesh(
-      new THREE.SphereGeometry(0.02, 12, 12),
-      new THREE.MeshBasicMaterial({ color: colorHex })
-    );
-    m.position.copy(pos);
-    overlayGroup.add(m);
-    // stagger label heights so labels of co-located neighbors don't stack
-    const label = makeLabelSprite(word, cssColor, { small: true });
-    label.position.set(pos.x, pos.y + 0.06 + (idx % 4) * 0.075, pos.z);
-    overlayGroup.add(label);
-  }
-
-  // overlay: {origin: xyz, n384: [{word, xyz}], n3d: [{word, xyz}]} | null
-  function update(userWords, selectedId, overlay) {
+  function update(userWords, selectedId) {
     userGroup.clear();
-    overlayGroup.clear();
 
     for (const w of userWords) {
       const isSel = w.id === selectedId;
       const pos = toWorld(w.xyz);
+      const len = pos.length();
+
+      // the word IS a vector in latent space -- draw it from the origin
+      if (len > 1e-6) {
+        const dir = pos.clone().normalize();
+        const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), len, w.color, 0.07, 0.035);
+        arrow.line.material.transparent = true;
+        arrow.line.material.opacity = isSel ? 0.95 : 0.6;
+        arrow.cone.material.transparent = true;
+        arrow.cone.material.opacity = isSel ? 0.95 : 0.6;
+        userGroup.add(arrow);
+      }
 
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(isSel ? 0.05 : 0.034, 20, 20),
@@ -194,31 +177,9 @@ export function createScene3D(container, cloudPoints) {
       mesh.position.copy(pos);
       userGroup.add(mesh);
 
-      // stem to the y=0 plane anchors the point in space (depth cue)
-      const foot = new THREE.Vector3(pos.x, 0, pos.z);
-      const stemG = new THREE.BufferGeometry().setFromPoints([pos, foot]);
-      const stem = new THREE.Line(stemG, new THREE.LineBasicMaterial({
-        color: w.color, transparent: true, opacity: isSel ? 0.4 : 0.18,
-      }));
-      userGroup.add(stem);
-
       const label = makeLabelSprite(w.text, w.color);
       label.position.set(pos.x, pos.y + 0.12, pos.z);
       userGroup.add(label);
-    }
-
-    if (overlay) {
-      const origin = toWorld(overlay.origin);
-      overlay.n384.forEach((n, i) => {
-        const p = toWorld(n.xyz);
-        addLink(origin, p, LINK_384, true);
-        addNeighborMarker(p, n.word, LINK_384, '#a7c8f0', i);
-      });
-      overlay.n3d.forEach((n, i) => {
-        const p = toWorld(n.xyz);
-        addLink(origin, p, LINK_3D, false);
-        addNeighborMarker(p, n.word, LINK_3D, '#e0c288', i);
-      });
     }
   }
 
