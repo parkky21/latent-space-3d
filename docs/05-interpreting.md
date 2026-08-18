@@ -85,19 +85,31 @@ This is the sharpest number in the whole analysis and the one the
 interactive app's neighbor-comparison panel is built to demonstrate
 directly: type any word and compare its two neighbor lists.
 
-## 09_linear_vs_nonlinear.png (from `compare_nonlinear.py`, not `analyze.py`)
+## 09_architecture_comparison.png (from `compare_architectures.py`, not `analyze.py`)
 
-A separate side-experiment, not part of the core 8: does swapping the
-strictly linear `W_down`/`W_up` for a small MLP with a GELU nonlinearity
-recover any more variance? Four paired bars (explained variance, cosine,
-MSE, neighbor overlap@10), linear vs. nonlinear, same train/val split.
+A separate side-experiment, not part of the core 8: three grouped bars per
+metric (explained variance, cosine, MSE, neighbor overlap@10) for
+**shallow-linear** (the project's main 2-matrix model), **deep-linear** (a
+4-matrix control with the identical shape as the nonlinear model but no
+activation function), and **nonlinear** (the same 4-matrix shape, with
+GELU). All three trained on the same split with a matched training budget.
 
-**This run:** nonlinear wins on every metric (8.5% vs 6.3% explained
-variance), but only after a first attempt that used standard weight decay
-collapsed the model entirely — see
-[`analysis/nonlinear_comparison.md`](../analysis/nonlinear_comparison.md)
-for the full story, including how the collapse was caught (it looked like
-ordinary convergence on the loss curve alone).
+**Healthy pattern:** shallow-linear and deep-linear bars are visually
+almost identical on every metric — that's a live confirmation that
+composing linear layers without an activation between them adds no
+expressive power (it's still just one affine map; see the proof in
+[`analysis/architecture_comparison.md`](../analysis/architecture_comparison.md)).
+The nonlinear bar stands apart from both, isolating what the GELU curve
+alone is worth once depth and parameter count are held constant.
+
+**This run:** shallow-linear 6.3%, deep-linear 6.2% (matching, as
+predicted), nonlinear 8.6% explained variance — a clean +39% relative gain
+attributable to nonlinearity alone. Getting here took two corrections: a
+first nonlinear attempt collapsed entirely under standard weight decay
+(caught only by checking latent variance directly, not the loss curve), and
+the first working comparison used only 2 matrices for linear vs. 4 for
+nonlinear, confounding the nonlinearity with the extra capacity. Full story
+in [`analysis/architecture_comparison.md`](../analysis/architecture_comparison.md).
 
 ## The one-sentence summary
 

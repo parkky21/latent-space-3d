@@ -2,49 +2,49 @@
   "architecture": "384 -> 128 -> 3 -> 128 -> 384, GELU, weight_decay=0.0",
   "n_train": 7787,
   "n_val": 865,
-  "best_epoch": 194,
-  "stopped_epoch": 219,
-  "val_mse": 0.0018604900687932968,
-  "val_mse_median": 0.0018584704957902431,
-  "val_cosine_mean": 0.5334976315498352,
-  "val_cosine_median": 0.5373964905738831,
-  "explained_variance_ratio": 0.0854569673538208,
+  "best_epoch": 341,
+  "stopped_epoch": 491,
+  "val_mse": 0.0018587104277685285,
+  "val_mse_median": 0.0018536787247285247,
+  "val_cosine_mean": 0.5342772006988525,
+  "val_cosine_median": 0.5378166437149048,
+  "explained_variance_ratio": 0.08633178472518921,
   "cefr_breakdown": [
     {
       "cefr": "A1",
       "n": 97,
-      "mean_cosine": 0.5664896368980408,
-      "mean_mse": 0.0017700594617053866
+      "mean_cosine": 0.5671878457069397,
+      "mean_mse": 0.0017681301105767488
     },
     {
       "cefr": "A2",
       "n": 152,
-      "mean_cosine": 0.5502251386642456,
-      "mean_mse": 0.001817289157770574
+      "mean_cosine": 0.5507209897041321,
+      "mean_mse": 0.0018160933395847678
     },
     {
       "cefr": "B1",
       "n": 209,
-      "mean_cosine": 0.5318418145179749,
-      "mean_mse": 0.0018649994162842631
+      "mean_cosine": 0.533643901348114,
+      "mean_mse": 0.0018600841285660863
     },
     {
       "cefr": "B2",
       "n": 242,
-      "mean_cosine": 0.5265769362449646,
-      "mean_mse": 0.0018782058032229543
+      "mean_cosine": 0.5280370116233826,
+      "mean_mse": 0.0018744939006865025
     },
     {
       "cefr": "C1",
       "n": 75,
-      "mean_cosine": 0.5269281268119812,
-      "mean_mse": 0.0018779635429382324
+      "mean_cosine": 0.5276948809623718,
+      "mean_mse": 0.0018769399030134082
     },
     {
       "cefr": "C2",
       "n": 90,
-      "mean_cosine": 0.49761733412742615,
-      "mean_mse": 0.001958246808499098
+      "mean_cosine": 0.49477025866508484,
+      "mean_mse": 0.0019674904178828
     }
   ]
 }

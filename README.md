@@ -365,7 +365,7 @@ centered on the origin — exactly as it should be. No axis collapse, no
 degenerate clustering. **The compression is working correctly; it just
 cannot do very much.**
 
-### Finding 7 — Going nonlinear helps a little, and breaks in an instructive way ⚗️
+### Finding 7 — Going nonlinear helps a little, and breaks in two instructive ways ⚗️
 
 Everything above uses a strictly **linear** model on purpose — no curves, no
 "if this then that" — because linearity is what let us *prove* training
@@ -373,45 +373,63 @@ found the best possible answer (Finding 1). The natural next question: does
 adding a nonlinearity — a curve the model can bend — buy back any of the
 94% we're throwing away?
 
-We built a second model with the same 384→3→384 shape, but with a hidden
-layer and a **GELU** activation (a smooth curve) on each side, and trained
-it on the *exact same* 7,787/865 word split so the comparison is fair.
+We built a second model with a hidden layer and a **GELU** activation (a
+smooth curve) on each side — `384 → 128 → 3 → 128 → 384`, four matrices
+instead of two — trained on the *exact same* 7,787/865 word split.
 
-**First attempt: total collapse.** With a small, standard weight-decay
+**First break: total collapse.** With a small, standard weight-decay
 setting (a common regularization technique that nudges weights toward
 zero), the model learned to output almost the *same point for every one of
 the 8,652 words* — its latent coordinates had a standard deviation of
-0.00000000000000009, i.e. numerical noise. It had quietly given up on
-using its 3 dimensions at all, and was just outputting the average
-embedding regardless of input. The loss curve looked completely normal —
-smooth, no red flags — the whole time.
+0.00000000000000009, i.e. numerical noise. It had quietly given up on using
+its 3 dimensions at all, just outputting the average embedding regardless
+of input. The loss curve looked completely normal — smooth, no red flags —
+the whole time. Removing that setting fixed it.
 
-**After removing that setting, it worked** — and legitimately beat the
-linear model:
+**Second break: an unfair comparison.** With collapse fixed, the nonlinear
+model beat the linear one — but that comparison was confounded. The
+nonlinear model has **4 matrices** (384→128, 128→3, 3→128, 128→384); the
+linear one has only **2** (384→3, 3→384). Any improvement could have come
+from the extra parameters and the deeper path, not from the curve itself.
 
-| Metric | Linear | Nonlinear | Change |
+**The fix: a deep-*linear* control.** We built a third model — same
+`384 → 128 → 3 → 128 → 384` shape, same 4 matrices, same parameter count as
+the nonlinear model, but with the GELU replaced by *nothing*. This isolates
+the one variable that actually matters:
+
+| Metric | Shallow-linear (2 matrices) | Deep-linear (4 matrices, no curve) | Nonlinear (4 matrices, GELU) |
 |---|---|---|---|
-| Explained variance (k=3) | 6.3% | **8.5%** | +37% relative |
-| Mean cosine similarity | 0.517 | 0.533 | +0.017 |
-| Neighbor overlap@10 | 1.6% | 3.2% | roughly double |
+| Explained variance (k=3) | 6.3% | 6.2% | **8.6%** |
+| Mean cosine similarity | 0.517 | 0.516 | 0.534 |
+| Neighbor overlap@10 | 1.6% | 1.7% | 3.5% |
 
-![Linear vs nonlinear](analysis/figures/09_linear_vs_nonlinear.png)
+![Architecture comparison](analysis/figures/09_architecture_comparison.png)
 
-**Why this is the most important finding for anyone doing this themselves:**
-the linear model's loss surface is *convex* — shaped like a single smooth
-bowl — so gradient descent is mathematically guaranteed to reach the bottom,
-and we could prove it did (Finding 1). The nonlinear model's loss surface
-has no such guarantee. It can have flat, easy-to-reach "collapsed" regions
-that look exactly like ordinary convergence from the training curve alone —
-same smooth descent, train and validation error tracking each other
-politely — and the only way we caught it was checking the actual spread of
-the compressed values directly.
+**Shallow-linear and deep-linear land on essentially the same number.**
+That's not a coincidence — it's a proof, worked out in
+[`analysis/architecture_comparison.md`](analysis/architecture_comparison.md):
+composing two layers with no activation between them is *still just one
+affine transformation*, no matter how wide the hidden layer is. Depth
+without a nonlinearity is mathematically redundant here, and the numbers
+confirm it. (It did need ~7× more training epochs to get there than the
+2-matrix version — composing matrices makes the loss surface technically
+nonconvex, with long flat plateaus, even though it has no bad local minima.
+More on this in the full writeup.)
 
-**A model converging smoothly is not proof it converged well.** The
-nonlinear model's real win is genuine but modest — it recovers 8.5% instead
-of 6.3%, nowhere close to solving the fundamental problem in Finding 2. Full
-writeup, including the exact settings for both runs:
-[`analysis/nonlinear_comparison.md`](analysis/nonlinear_comparison.md).
+**With depth and parameter count now held constant, the GELU curve alone is
+worth +39% relative explained variance** (6.2% → 8.6%) — a real, clean,
+unconfounded result.
+
+**Why this matters more than the number itself:** the linear model's loss
+surface is *convex* — a single smooth bowl — so gradient descent is
+mathematically guaranteed to reach the bottom, and we proved it did
+(Finding 1). Neither nonlinear variant has that guarantee. One of them
+collapsed into a degenerate solution that looked like ordinary convergence
+from the loss curve alone — caught only by checking the latent variance
+directly. **A model converging smoothly is not proof it converged well, and
+a model beating a baseline is not proof of *why* it won** — you have to
+control for every variable you didn't mean to change. Full writeup with all
+three architectures: [`analysis/architecture_comparison.md`](analysis/architecture_comparison.md).
 
 ---
 
@@ -522,7 +540,7 @@ web/           the interactive frontend (no build step)
 | [`docs/04-frontend.md`](docs/04-frontend.md) | How the visualization is built and how to extend it |
 | [`docs/05-interpreting.md`](docs/05-interpreting.md) | How to read each of the 8 charts, and what a broken one looks like |
 | [`analysis/report.md`](analysis/report.md) | The auto-generated results report |
-| [`analysis/nonlinear_comparison.md`](analysis/nonlinear_comparison.md) | Side-experiment: does a nonlinear (MLP) encoder/decoder beat the linear one? |
+| [`analysis/architecture_comparison.md`](analysis/architecture_comparison.md) | Side-experiment: shallow-linear vs. deep-linear vs. nonlinear, isolating what nonlinearity alone is worth |
 
 ### Glossary
 
@@ -549,5 +567,7 @@ web/           the interactive frontend (no build step)
 | **CEFR** | International English difficulty scale, A1 (easiest) to C2 (hardest) |
 | **Nonlinear / GELU** | A model that can bend, not just scale — GELU is the specific smooth curve (activation function) we used |
 | **Weight decay** | A training setting that nudges weights toward zero to prevent overfitting; too much of it collapsed our nonlinear model (Finding 7) |
+| **Confound** | An uncontrolled variable that could explain a result instead of (or alongside) the one you meant to test — depth vs. nonlinearity in Finding 7 |
+| **Control (experiment)** | A comparison version that changes only the one variable you care about, holding everything else fixed — the deep-linear model in Finding 7 |
 | **Collapse** | When a model gives up on using its bottleneck and outputs nearly the same thing regardless of input |
 | **Convex loss surface** | A loss shaped like a single smooth bowl, with one guaranteed-reachable bottom — true for our linear model, not for the nonlinear one |

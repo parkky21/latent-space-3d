@@ -1,0 +1,50 @@
+{
+  "architecture": "384 -> 128 -> 3 -> 128 -> 384, no activation, weight_decay=0.0",
+  "n_train": 7787,
+  "n_val": 865,
+  "best_epoch": 515,
+  "stopped_epoch": 665,
+  "val_mse": 0.0019077337346971035,
+  "val_mse_median": 0.0019024539506062865,
+  "val_cosine_mean": 0.5163314342498779,
+  "val_cosine_median": 0.5197320580482483,
+  "explained_variance_ratio": 0.06223386526107788,
+  "cefr_breakdown": [
+    {
+      "cefr": "A1",
+      "n": 97,
+      "mean_cosine": 0.5493059158325195,
+      "mean_mse": 0.0018201555358245969
+    },
+    {
+      "cefr": "A2",
+      "n": 152,
+      "mean_cosine": 0.5303531289100647,
+      "mean_mse": 0.00187232147436589
+    },
+    {
+      "cefr": "B1",
+      "n": 209,
+      "mean_cosine": 0.5128598213195801,
+      "mean_mse": 0.0019172789761796594
+    },
+    {
+      "cefr": "B2",
+      "n": 242,
+      "mean_cosine": 0.5091500878334045,
+      "mean_mse": 0.001926329219713807
+    },
+    {
+      "cefr": "C1",
+      "n": 75,
+      "mean_cosine": 0.5116013884544373,
+      "mean_mse": 0.0019191663013771176
+    },
+    {
+      "cefr": "C2",
+      "n": 90,
+      "mean_cosine": 0.4884246289730072,
+      "mean_mse": 0.001980236265808344
+    }
+  ]
+}

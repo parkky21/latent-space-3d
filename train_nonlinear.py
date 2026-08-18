@@ -19,8 +19,8 @@ from latent_space.model_nonlinear import NonlinearAutoencoder
 from latent_space import metrics as M
 
 SEED = 0
-MAX_EPOCHS = 800
-PATIENCE = 25
+MAX_EPOCHS = 4000
+PATIENCE = 150
 MIN_DELTA = 1e-7
 BATCH_SIZE = 256
 LR = 1e-3
