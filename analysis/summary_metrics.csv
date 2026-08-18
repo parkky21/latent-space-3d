@@ -1,0 +1,12 @@
+metric,value
+n_train,7787
+n_val,865
+best_epoch,121
+stopped_epoch,146
+val_mse_mean,0.0019070295384153724
+val_mse_median,0.0019011878175660968
+val_cosine_mean,0.5165761113166809
+val_cosine_median,0.5203825235366821
+explained_variance_ratio_k3,0.06257998943328857
+pca_baseline_mse,0.001900206203572452
+pca_vs_trained_gap_pct,0.0005820134442655042
