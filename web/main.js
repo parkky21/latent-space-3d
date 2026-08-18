@@ -1,10 +1,12 @@
-import { createScene3D } from '/scene3d.js';
+import { createScene3D, CEFR_RAMP } from '/scene3d.js';
 import { createPlane } from '/planes2d.js';
 
-const USER_COLORS = ['#ff5c8a', '#5ce1ff', '#ffd23f', '#7cff5c', '#c77cff', '#ff9f5c', '#5cffe1', '#f97fb0'];
+// validated categorical accents (dark surface) -- each word also carries its label
+const USER_COLORS = ['#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'];
 
 const state = {
   cloud: [],
+  cloudByWord: new Map(),
   userWords: [],
   selectedId: null,
   nextColorIdx: 0,
@@ -22,16 +24,39 @@ async function fetchJSON(url, opts) {
 }
 
 function nextColor() {
-  const c = USER_COLORS[state.nextColorIdx % USER_COLORS.length];
-  state.nextColorIdx += 1;
-  return c;
+  return USER_COLORS[state.nextColorIdx++ % USER_COLORS.length];
+}
+
+function selectedWord() {
+  return state.userWords.find((w) => w.id === state.selectedId) ?? null;
+}
+
+// resolve a neighbor list to cloud coordinates for the 3D overlay
+function resolveNeighbors(list, selfText, limit = 5) {
+  const out = [];
+  for (const n of list) {
+    if (n.word === selfText) continue;
+    const p = state.cloudByWord.get(n.word);
+    if (p) out.push({ word: n.word, xyz: p.xyz });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 function refreshViews() {
-  if (scene3D) scene3D.update(state.userWords, state.selectedId);
+  const sel = selectedWord();
+  const overlay = sel
+    ? {
+        origin: sel.xyz,
+        n384: resolveNeighbors(sel.neighbors_384, sel.text),
+        n3d: resolveNeighbors(sel.neighbors_3d, sel.text),
+      }
+    : null;
+  if (scene3D) scene3D.update(state.userWords, state.selectedId, overlay);
   for (const key of Object.keys(planes)) planes[key].update(state.userWords, state.selectedId);
   renderWordList();
-  renderNeighborPanel();
+  renderNeighborPanel(sel);
+  document.getElementById('empty-hint').classList.toggle('hidden', state.userWords.length > 0);
 }
 
 function renderWordList() {
@@ -48,7 +73,7 @@ function renderWordList() {
     `;
     li.addEventListener('click', (e) => {
       if (e.target.classList.contains('remove-btn')) return;
-      state.selectedId = w.id;
+      state.selectedId = state.selectedId === w.id ? null : w.id;
       refreshViews();
     });
     li.querySelector('.remove-btn').addEventListener('click', () => {
@@ -60,40 +85,34 @@ function renderWordList() {
   }
 }
 
-function renderNeighborPanel() {
-  const body = document.getElementById('neighbor-body');
-  const w = state.userWords.find((x) => x.id === state.selectedId);
-  if (!w) {
-    body.innerHTML = '<p class="placeholder">Add a word and click it in the list to see this.</p>';
+function renderNeighborPanel(sel) {
+  const panel = document.getElementById('hud-neighbors');
+  if (!sel) {
+    panel.classList.add('hidden');
     return;
   }
-  const set384 = new Set(w.neighbors_384.map((n) => n.word));
-  const set3d = new Set(w.neighbors_3d.map((n) => n.word));
-  const overlapCount = [...set384].filter((word) => set3d.has(word)).length;
+  panel.classList.remove('hidden');
 
-  const renderList = (items, otherSet, valueKey, valueLabel) => items
-    .filter((n) => n.word !== w.text)
-    .map((n) => {
-      const shared = otherSet.has(n.word);
-      const cls = shared ? 'neighbor-overlap-word' : '';
-      return `<li><span class="${cls}">${escapeHtml(n.word)}</span> <span class="metric">${valueLabel} ${n[valueKey].toFixed(3)}</span></li>`;
-    }).join('');
+  const set384 = new Set(sel.neighbors_384.map((n) => n.word));
+  const set3d = new Set(sel.neighbors_3d.map((n) => n.word));
+  const overlapCount = [...set384].filter((w) => set3d.has(w) && w !== sel.text).length;
 
-  body.innerHTML = `
-    <div class="neighbor-col">
-      <h3>True neighbors — 384-dim MiniLM space</h3>
-      <ol>${renderList(w.neighbors_384, set3d, 'sim', 'sim')}</ol>
-    </div>
-    <div class="neighbor-col">
-      <h3>Neighbors after the squeeze — 3-dim space</h3>
-      <ol>${renderList(w.neighbors_3d, set384, 'dist', 'dist')}</ol>
-    </div>
-    <p style="grid-column:1/-1;color:var(--text-dim);font-size:0.78rem;margin:4px 0 0;">
-      "${escapeHtml(w.text)}": ${overlapCount}/8 of its true neighbors survive as 3-dim neighbors.
-      Reconstruction cosine ${w.cosine.toFixed(3)}, MSE ${w.mse.toFixed(5)}.
-      ${w.in_corpus ? '' : '<em>(not in training corpus — embedded on the fly)</em>'}
-    </p>
-  `;
+  document.getElementById('nb-title').textContent = sel.text;
+  document.getElementById('nb-verdict').textContent =
+    `${overlapCount}/${set384.size - (set384.has(sel.text) ? 1 : 0)} true neighbors survive the squeeze · recon cos ${sel.cosine.toFixed(3)}`
+    + (sel.in_corpus ? '' : ' · not in training corpus');
+
+  const fill = (elId, items, otherSet, key, label) => {
+    document.getElementById(elId).innerHTML = items
+      .filter((n) => n.word !== sel.text)
+      .map((n) => {
+        const cls = otherSet.has(n.word) ? 'shared-word' : '';
+        return `<li><span class="${cls}">${escapeHtml(n.word)}</span> <span class="metric">${label} ${n[key].toFixed(3)}</span></li>`;
+      })
+      .join('');
+  };
+  fill('nb-384', sel.neighbors_384, set3d, 'sim', 'sim');
+  fill('nb-3d', sel.neighbors_3d, set384, 'dist', 'dist');
 }
 
 function escapeHtml(s) {
@@ -104,8 +123,7 @@ function escapeHtml(s) {
 
 async function addWords() {
   const input = document.getElementById('word-input');
-  const raw = input.value;
-  const texts = raw.split(/[,\n]/).map((t) => t.trim()).filter(Boolean);
+  const texts = input.value.split(/[,\n]/).map((t) => t.trim()).filter(Boolean);
   if (!texts.length) return;
 
   const btn = document.getElementById('add-btn');
@@ -119,17 +137,7 @@ async function addWords() {
     let lastId = state.selectedId;
     for (const r of results) {
       const id = state.nextId++;
-      state.userWords.push({
-        id,
-        text: r.text,
-        xyz: r.xyz,
-        cosine: r.cosine,
-        mse: r.mse,
-        in_corpus: r.in_corpus,
-        neighbors_384: r.neighbors_384,
-        neighbors_3d: r.neighbors_3d,
-        color: nextColor(),
-      });
+      state.userWords.push({ id, color: nextColor(), ...r });
       lastId = id;
     }
     state.selectedId = lastId;
@@ -140,6 +148,7 @@ async function addWords() {
     alert('Failed to project words: ' + err.message);
   } finally {
     btn.disabled = false;
+    input.focus();
   }
 }
 
@@ -150,19 +159,23 @@ function renderMetrics(m) {
     <div>explained variance (k=3)</div><div class="val">${pct(m.explained_variance_ratio)}</div>
     <div>mean cosine (val)</div><div class="val">${m.val_cosine_mean.toFixed(3)}</div>
     <div>mean MSE (val)</div><div class="val">${m.val_mse.toExponential(2)}</div>
-    <div>PCA baseline MSE</div><div class="val">${m.pca_baseline_mse.toExponential(2)}</div>
     <div>trained vs PCA gap</div><div class="val">${m.pca_vs_trained_gap_pct.toFixed(3)}%</div>
     <div>best epoch / stopped</div><div class="val">${m.best_epoch} / ${m.stopped_epoch}</div>
     <div>train / val words</div><div class="val">${m.n_train} / ${m.n_val}</div>
     <div class="note">
-      This is a strictly <em>linear</em> autoencoder — mathematically equivalent to
-      PCA truncated at 3 components. The trained matrices land within
-      ${m.pca_vs_trained_gap_pct.toFixed(3)}% of the exact PCA optimum, so training
-      converged; the low explained variance is a hard information bottleneck of
-      going from 384 to 3 dimensions, not a training shortfall. See
-      <code>analysis/report.md</code> for the full breakdown.
+      Strictly linear autoencoder — mathematically equivalent to PCA truncated
+      at 3 components, and trained to within ${m.pca_vs_trained_gap_pct.toFixed(3)}%
+      of that optimum. The low explained variance is the hard cost of 3 dims,
+      not a training shortfall.
     </div>
   `;
+}
+
+function renderLegend() {
+  const el = document.getElementById('legend-swatches');
+  el.innerHTML = Object.entries(CEFR_RAMP)
+    .map(([lvl, c]) => `<span style="background:${c}">${lvl}</span>`)
+    .join('');
 }
 
 async function init() {
@@ -171,33 +184,40 @@ async function init() {
     fetchJSON('/api/metrics'),
   ]);
   state.cloud = cloudResp.points;
+  for (const p of state.cloud) state.cloudByWord.set(p.word, p);
   renderMetrics(metrics);
+  renderLegend();
 
   scene3D = createScene3D(document.getElementById('three-container'), state.cloud);
   scene3D.setCloudVisible(state.showCloud);
 
   const selectHandler = (id) => {
-    if (id == null) return;
     state.selectedId = id;
     refreshViews();
   };
-
-  planes.xy = createPlane(document.getElementById('plane-xy'), [0, 1], state.cloud, null, selectHandler);
-  planes.xz = createPlane(document.getElementById('plane-xz'), [0, 2], state.cloud, null, selectHandler);
-  planes.yz = createPlane(document.getElementById('plane-yz'), [1, 2], state.cloud, null, selectHandler);
+  planes.xy = createPlane(document.getElementById('plane-xy'), [0, 1], state.cloud, selectHandler);
+  planes.xz = createPlane(document.getElementById('plane-xz'), [0, 2], state.cloud, selectHandler);
+  planes.yz = createPlane(document.getElementById('plane-yz'), [1, 2], state.cloud, selectHandler);
   for (const key of Object.keys(planes)) planes[key].setCloudVisible(state.showCloud);
 
   const cloudToggle = document.getElementById('cloud-toggle');
   cloudToggle.checked = state.showCloud;
+  const legend = document.getElementById('cefr-legend');
+  legend.classList.toggle('hidden', !state.showCloud);
   cloudToggle.addEventListener('change', () => {
     state.showCloud = cloudToggle.checked;
     scene3D.setCloudVisible(state.showCloud);
     for (const key of Object.keys(planes)) planes[key].setCloudVisible(state.showCloud);
+    legend.classList.toggle('hidden', !state.showCloud);
   });
 
   document.getElementById('add-btn').addEventListener('click', addWords);
   document.getElementById('word-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) addWords();
+    if (e.key === 'Enter') addWords();
+  });
+  document.getElementById('nb-close').addEventListener('click', () => {
+    state.selectedId = null;
+    refreshViews();
   });
 
   refreshViews();

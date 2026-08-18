@@ -64,12 +64,27 @@ change out everywhere, including the neighbor panel.
 ## Coordinate scaling
 
 Trained coordinates are small (roughly ±0.09) because they're a linear
-projection of unit-norm 384-dim vectors. `scene3d.js` multiplies by a fixed
-`SCALE = 10` for a comfortable camera distance; `planes2d.js` computes its
-own per-panel bounds from the actual data (symmetric, padded 15%) so each
-plane fills its canvas regardless of the raw coordinate range. These two
-scalings are independent and don't need to match — each view just needs to
-be internally consistent.
+projection of unit-norm 384-dim vectors. `scene3d.js` fits the cloud to the
+view at startup (`SCALE = 1.45 / maxAbs` over the cloud bounds) so the data
+always fills the stage; `planes2d.js` computes symmetric per-panel bounds
+the same way. These scalings are independent and don't need to match — each
+view just needs to be internally consistent.
+
+## Layout & the neighbor overlay
+
+The 3D canvas is the full viewport; controls, plane small-multiples, and
+the neighbor drawer float above it as backdrop-blurred panels. When a word
+is selected, `main.js` resolves its neighbor lists to cloud coordinates
+(via a word→point map built from `/api/cloud`) and passes an overlay object
+to `scene3D.update()`, which draws **dashed** links to the word's true
+384-dim neighbors and **solid** links to its 3-dim neighbors, with labeled
+markers — the divergence between the two link sets is the information loss,
+drawn directly in the space where it happens.
+
+Colors follow the dataviz rules: CEFR level is ordered data, so the corpus
+cloud uses a sequential single-hue blue ramp (dim = A1 → bright = C2);
+user words get categorical accents validated for the dark surface, and every
+word always carries a direct label so identity is never color-alone.
 
 ## Extending
 

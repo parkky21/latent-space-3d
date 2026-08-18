@@ -14,59 +14,72 @@
 </script>
 </head>
 <body>
-  <header>
+  <!-- full-viewport 3D stage; everything else floats above it -->
+  <div id="stage"><div id="three-container"></div></div>
+
+  <div id="empty-hint" class="hidden">
+    <div class="empty-card">
+      <h2>Type words to drop them into the latent space</h2>
+      <p>Each word is embedded by all-MiniLM-L6-v2 (384 dims), then squeezed
+      to 3 dims by the trained W<sub>down</sub> matrix. Select a word to see
+      what the squeeze destroyed.</p>
+    </div>
+  </div>
+
+  <header class="hud" id="hud-brand">
     <h1>latent&#8209;space</h1>
-    <p class="tagline">all-MiniLM-L6-v2 (384d) squeezed through a trained linear autoencoder into 3 dimensions — type a word, see where it lands, see what it costs.</p>
+    <span class="sub">384d&nbsp;→&nbsp;3d linear autoencoder</span>
   </header>
 
-  <main>
-    <aside id="sidebar">
-      <section id="input-section">
-        <label for="word-input">Add words (comma or newline separated)</label>
-        <textarea id="word-input" rows="3" placeholder="king, queen, banana"></textarea>
-        <button id="add-btn">Add</button>
-        <label class="checkbox-row">
-          <input type="checkbox" id="cloud-toggle" />
-          <span>Show background cloud <span class="hint">(8,652 corpus words)</span></span>
-        </label>
-        <ul id="word-list"></ul>
-      </section>
+  <aside class="hud" id="hud-left">
+    <div class="field-row">
+      <input id="word-input" type="text" placeholder="king, queen, banana…" autocomplete="off" spellcheck="false" />
+      <button id="add-btn" title="Add words">Add</button>
+    </div>
+    <div class="hint-row">Enter to add · comma-separate for several</div>
 
-      <section id="global-metrics">
-        <h2>Model metrics <span class="hint">(held-out validation words)</span></h2>
-        <div id="metrics-body">loading…</div>
-      </section>
-    </aside>
+    <ul id="word-list"></ul>
 
-    <div id="views">
-      <div id="view-3d" class="panel">
-        <div class="panel-title">3D latent space <span class="hint">drag to orbit, scroll to zoom</span></div>
-        <div id="three-container"></div>
+    <label class="checkbox-row">
+      <input type="checkbox" id="cloud-toggle" />
+      <span>Corpus cloud <span class="hint">(8,652 words)</span></span>
+    </label>
+
+    <div id="cefr-legend" class="hidden">
+      <div class="legend-title">CEFR level (easy → hard)</div>
+      <div class="legend-swatches" id="legend-swatches"></div>
+    </div>
+
+    <details id="metrics-details">
+      <summary>Model metrics</summary>
+      <div id="metrics-body">loading…</div>
+    </details>
+  </aside>
+
+  <aside class="hud" id="hud-right">
+    <div class="planes-title">Plane projections</div>
+    <div class="plane-cell"><canvas id="plane-xy" width="220" height="220"></canvas><span class="plane-label">x·y</span></div>
+    <div class="plane-cell"><canvas id="plane-xz" width="220" height="220"></canvas><span class="plane-label">x·z</span></div>
+    <div class="plane-cell"><canvas id="plane-yz" width="220" height="220"></canvas><span class="plane-label">y·z</span></div>
+  </aside>
+
+  <section class="hud hidden" id="hud-neighbors">
+    <div class="nb-head">
+      <span id="nb-title"></span>
+      <span id="nb-verdict"></span>
+      <button id="nb-close" title="close">&times;</button>
+    </div>
+    <div class="nb-cols">
+      <div class="nb-col">
+        <h3><span class="link-swatch dashed"></span>True neighbors — 384&nbsp;dims</h3>
+        <ol id="nb-384"></ol>
       </div>
-
-      <div id="planes">
-        <div class="panel">
-          <div class="panel-title">X–Y plane</div>
-          <canvas id="plane-xy" width="360" height="360"></canvas>
-        </div>
-        <div class="panel">
-          <div class="panel-title">X–Z plane</div>
-          <canvas id="plane-xz" width="360" height="360"></canvas>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Y–Z plane</div>
-          <canvas id="plane-yz" width="360" height="360"></canvas>
-        </div>
+      <div class="nb-col">
+        <h3><span class="link-swatch solid"></span>After the squeeze — 3&nbsp;dims</h3>
+        <ol id="nb-3d"></ol>
       </div>
     </div>
-  </main>
-
-  <footer id="neighbor-panel">
-    <div class="panel-title">Neighbor comparison <span class="hint">— select a word above to compare its true (384-dim) neighbors against its 3-dim neighbors</span></div>
-    <div id="neighbor-body">
-      <p class="placeholder">Add a word and click it in the list to see this.</p>
-    </div>
-  </footer>
+  </section>
 
   <script type="module" src="/main.js"></script>
 </body>
