@@ -85,6 +85,20 @@ This is the sharpest number in the whole analysis and the one the
 interactive app's neighbor-comparison panel is built to demonstrate
 directly: type any word and compare its two neighbor lists.
 
+## 09_linear_vs_nonlinear.png (from `compare_nonlinear.py`, not `analyze.py`)
+
+A separate side-experiment, not part of the core 8: does swapping the
+strictly linear `W_down`/`W_up` for a small MLP with a GELU nonlinearity
+recover any more variance? Four paired bars (explained variance, cosine,
+MSE, neighbor overlap@10), linear vs. nonlinear, same train/val split.
+
+**This run:** nonlinear wins on every metric (8.5% vs 6.3% explained
+variance), but only after a first attempt that used standard weight decay
+collapsed the model entirely — see
+[`analysis/nonlinear_comparison.md`](../analysis/nonlinear_comparison.md)
+for the full story, including how the collapse was caught (it looked like
+ordinary convergence on the loss curve alone).
+
 ## The one-sentence summary
 
 Every figure points at the same conclusion from a different angle: training
