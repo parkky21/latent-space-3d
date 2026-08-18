@@ -332,6 +332,8 @@ scripts are seeded and safe to re-run.
   goes negative, so the "opposite" of `king` is `remittance`, and the
   opposite of `hot` is `echolocation` — not `cold`.
 - Drag to orbit, scroll to zoom, double-click to reset.
+- **Camera button** (top-left, or press `S`) saves the stage as a 3×
+  resolution PNG with the HUD left out — handy for sharing a frame.
 
 Try `king, queen, prince, banana, happiness`, then flip between models.
 

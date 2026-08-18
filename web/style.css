@@ -1,13 +1,13 @@
 :root {
-  --surface: #0b0e16;
-  --hud-bg: rgba(15, 19, 30, 0.78);
+  --surface: #070a12;          /* matches BG_OUTER in scene3d.js */
+  --hud-bg: rgba(10, 14, 24, 0.82);
   --hud-border: rgba(255, 255, 255, 0.09);
+  --hud-sheen: rgba(255, 255, 255, 0.07);
   --text: #e8eaf1;
   --text-2: #a7aec2;
   --text-3: #6b7288;
-  --accent: #4f81d8;
-  --link-384: #74a7e8;   /* dashed links to true 384-d neighbors */
-  --link-3d: #c9a15a;    /* solid links to 3-d neighbors */
+  --accent: #2aa3c4;           /* mid-step of the CEFR ramp */
+  --accent-glow: rgba(42, 163, 196, 0.42);
   --shared: #34d399;
   --radius: 14px;
 }
@@ -37,9 +37,11 @@ html, body {
   background: var(--hud-bg);
   border: 1px solid var(--hud-border);
   border-radius: var(--radius);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow:
+    0 12px 40px -12px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 var(--hud-sheen);
 }
 .hidden { display: none !important; }
 
@@ -60,6 +62,23 @@ html, body {
   letter-spacing: -0.02em;
 }
 #hud-brand .sub { color: var(--text-3); font-size: 0.75rem; }
+#shot-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hud-border);
+  border-radius: 8px;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 4px 6px 2px;
+  margin-left: 2px;
+  align-self: center;
+  transition: color 0.12s, box-shadow 0.12s, background 0.12s;
+}
+#shot-btn:hover {
+  color: var(--accent);
+  background: rgba(42, 163, 196, 0.12);
+  box-shadow: 0 0 12px -2px var(--accent-glow);
+}
+#shot-btn:disabled { opacity: 0.45; cursor: default; }
 
 /* left control panel */
 #hud-left {
@@ -96,7 +115,11 @@ html, body {
   cursor: pointer;
 }
 .seg button:hover:not(.active) { background: rgba(255, 255, 255, 0.05); color: var(--text); }
-.seg button.active { background: var(--accent); color: #fff; }
+.seg button.active {
+  background: var(--accent);
+  color: #04121a;
+  box-shadow: 0 0 12px -1px var(--accent-glow);
+}
 .seg button .ev {
   display: block;
   font-weight: 400;
@@ -144,6 +167,7 @@ html, body {
   cursor: pointer;
 }
 #add-btn:hover { filter: brightness(1.12); }
+#add-btn { box-shadow: 0 0 12px -2px var(--accent-glow); color: #04121a; }
 #add-btn:disabled { opacity: 0.5; cursor: default; }
 .hint-row { color: var(--text-3); font-size: 0.72rem; }
 
@@ -198,16 +222,25 @@ html, body {
 /* CEFR legend (sequential ramp) */
 #cefr-legend { font-size: 0.72rem; color: var(--text-3); }
 .legend-title { margin-bottom: 5px; }
-.legend-swatches { display: flex; border-radius: 5px; overflow: hidden; }
+.legend-swatches {
+  display: flex;
+  border-radius: 5px;
+  overflow: hidden;
+  height: 15px;
+  border: 1px solid var(--hud-border);
+}
 .legend-swatches span {
   flex: 1;
-  height: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.62rem;
-  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.6rem;
+  font-weight: 600;
+  /* dark ink on the bright end of the ramp, light on the dim end */
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
+.legend-swatches span.on-light { color: rgba(4, 18, 26, 0.85); text-shadow: none; }
 
 /* metrics accordion */
 #metrics-details { border-top: 1px solid var(--hud-border); padding-top: 8px; }
@@ -295,8 +328,7 @@ html, body {
   align-items: center;
   gap: 7px;
 }
-.link-swatch { width: 18px; height: 0; border-top: 2px solid var(--link-3d); display: inline-block; }
-.link-swatch.dashed { border-top-style: dashed; border-top-color: var(--link-384); }
+.link-swatch { width: 18px; height: 0; border-top: 2px solid #9aa1b4; display: inline-block; }
 .link-swatch.opp { border-top-color: #9aa1b4; }
 .opp-note { color: var(--text-3); font-size: 0.7rem; line-height: 1.4; margin: 6px 0 0; }
 .nb-col ol {

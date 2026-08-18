@@ -219,11 +219,45 @@ function renderViewButtons() {
   }
 }
 
+// Relative luminance, so the level letters flip to dark ink on the bright end
+// of the ramp instead of disappearing into it.
+function isLight(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return L > 0.45;
+}
+
 function renderLegend() {
   const el = document.getElementById('legend-swatches');
   el.innerHTML = Object.entries(CEFR_RAMP)
-    .map(([lvl, c]) => `<span style="background:${c}">${lvl}</span>`)
+    .map(([lvl, c]) => `<span class="${isLight(c) ? 'on-light' : ''}" style="background:${c}">${lvl}</span>`)
     .join('');
+}
+
+// Save the stage as a high-res PNG. The HUD is DOM, so it is never in the
+// canvas -- what downloads is the bare 3D frame at 3x.
+function savePNG() {
+  if (!scene3D) return;
+  const btn = document.getElementById('shot-btn');
+  btn.disabled = true;
+  try {
+    const { dataUrl, width, height } = scene3D.capturePNG({ scale: 3 });
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `latent-space-${state.model}-${stamp}.png`;
+    a.click();
+    btn.title = `Saved ${width}x${height} PNG (S)`;
+  } catch (err) {
+    console.error(err);
+    alert('Could not save the image: ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 const selectHandler = (id) => {
@@ -234,6 +268,7 @@ const selectHandler = (id) => {
 // (Re)build every view against the currently loaded cloud.
 function buildViews() {
   const container = document.getElementById('three-container');
+  if (scene3D) scene3D.dispose();
   container.innerHTML = '';
   scene3D = createScene3D(container, state.cloud);
   scene3D.setCloudVisible(state.showCloud);
@@ -330,6 +365,17 @@ async function init() {
   oppToggle.addEventListener('change', () => {
     state.showOpposites = oppToggle.checked;
     refreshViews();
+  });
+
+  document.getElementById('shot-btn').addEventListener('click', savePNG);
+  // 'S' anywhere except while typing a word
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 's' && e.key !== 'S') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const el = document.activeElement;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+    e.preventDefault();
+    savePNG();
   });
 
   document.getElementById('add-btn').addEventListener('click', addWords);

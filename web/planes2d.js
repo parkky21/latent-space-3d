@@ -1,4 +1,4 @@
-import { CEFR_RAMP } from '/scene3d.js';
+import { CEFR_RAMP, CEFR_FALLBACK } from '/scene3d.js';
 
 const AXIS_LABEL = ['x', 'y', 'z'];
 
@@ -44,13 +44,17 @@ export function createPlane(canvas, axes, cloudPoints, onClick) {
     ctx.fillText(AXIS_LABEL[aj], size / 2 - 3, pad - 4);
 
     if (showCloud) {
-      ctx.globalAlpha = 0.4;
+      // 'lighter' so overlapping dots accumulate the way the additive 3D cloud
+      // does -- dense regions read bright instead of flat
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.5;
       for (const p of cloudPoints) {
         const [x, y] = toPx(p.xyz[ai], p.xyz[aj]);
-        ctx.fillStyle = CEFR_RAMP[p.cefr] ?? '#4a5568';
-        ctx.fillRect(x, y, 1.6, 1.6);
+        ctx.fillStyle = CEFR_RAMP[p.cefr] ?? CEFR_FALLBACK;
+        ctx.fillRect(x, y, 2, 2);
       }
       ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
     }
 
     for (const w of currentUserWords) {
@@ -70,7 +74,7 @@ export function createPlane(canvas, axes, cloudPoints, onClick) {
       ctx.fill();
       // 2px surface ring separates the marker from the cloud behind it
       ctx.lineWidth = 2;
-      ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(11,14,22,0.9)';
+      ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(7,10,18,0.9)';
       ctx.stroke();
       ctx.fillStyle = '#e8eaf1';
       ctx.font = `${isSel ? '600 ' : ''}10px -apple-system, sans-serif`;
