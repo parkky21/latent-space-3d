@@ -13,6 +13,8 @@ const state = {
   nextId: 1,
   showCloud: false,
   showOpposites: false,
+  showProjections: false,
+  view: '3D',
   model: 'linear',
   modelList: [],
 };
@@ -200,6 +202,23 @@ function renderMetrics(m) {
   `;
 }
 
+function renderViewButtons() {
+  const el = document.getElementById('view-buttons');
+  if (!el || !scene3D) return;
+  el.innerHTML = '';
+  for (const name of scene3D.views) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.className = name === state.view ? 'active' : '';
+    b.addEventListener('click', () => {
+      state.view = name;
+      scene3D.setView(name);
+      renderViewButtons();
+    });
+    el.appendChild(b);
+  }
+}
+
 function renderLegend() {
   const el = document.getElementById('legend-swatches');
   el.innerHTML = Object.entries(CEFR_RAMP)
@@ -218,6 +237,9 @@ function buildViews() {
   container.innerHTML = '';
   scene3D = createScene3D(container, state.cloud);
   scene3D.setCloudVisible(state.showCloud);
+  scene3D.setProjections(state.showProjections);
+  if (state.view !== '3D') scene3D.setView(state.view);
+  renderViewButtons();
 
   planes = {};
   for (const [key, elId, axes] of PLANE_DEFS) {
@@ -294,6 +316,13 @@ async function init() {
     for (const key of Object.keys(planes)) planes[key].setCloudVisible(state.showCloud);
     legend.classList.toggle('hidden', !state.showCloud);
     refreshViews();
+  });
+
+  const projToggle = document.getElementById('proj-toggle');
+  projToggle.checked = state.showProjections;
+  projToggle.addEventListener('change', () => {
+    state.showProjections = projToggle.checked;
+    scene3D.setProjections(state.showProjections);
   });
 
   const oppToggle = document.getElementById('opposite-toggle');

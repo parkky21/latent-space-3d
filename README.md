@@ -322,6 +322,15 @@ scripts are seeded and safe to re-run.
 - **Click a word** → see its true 384-D neighbors beside its 3-D neighbors.
   This is Finding 5, live.
 - **Toggle the corpus cloud** to show all 8,652 words, shaded by CEFR level.
+- **Plane projections** drops a dashed 90° perpendicular from each word onto
+  all three coordinate walls, so you can see where its x, y and z actually
+  come from. Pair it with the **View** buttons (`x·y`, `x·z`, `y·z`, `3D`)
+  to snap the camera dead-on to an axis — head-on, the 3D stage reproduces
+  the matching side panel exactly.
+- **Least similar** shows the words *furthest* from your word in 384-D. Note
+  they are not antonyms: cosine in this space bottoms out at 0.04 and never
+  goes negative, so the "opposite" of `king` is `remittance`, and the
+  opposite of `hot` is `echolocation` — not `cold`.
 - Drag to orbit, scroll to zoom, double-click to reset.
 
 Try `king, queen, prince, banana, happiness`, then flip between models.

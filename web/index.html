@@ -50,8 +50,18 @@
     </label>
 
     <label class="checkbox-row">
+      <input type="checkbox" id="proj-toggle" />
+      <span>Plane projections <span class="hint">(90° drop lines)</span></span>
+    </label>
+
+    <div class="view-row">
+      <span class="view-label">View</span>
+      <div id="view-buttons" class="seg seg-sm"></div>
+    </div>
+
+    <label class="checkbox-row">
       <input type="checkbox" id="opposite-toggle" />
-      <span>Opposites <span class="hint">(least similar words)</span></span>
+      <span>Least similar <span class="hint">(farthest in 384d)</span></span>
     </label>
 
     <div id="cefr-legend" class="hidden">

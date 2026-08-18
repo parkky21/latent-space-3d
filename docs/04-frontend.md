@@ -96,12 +96,32 @@ encoder (one `/api/project` call with the same texts) — so the same words
 stay on screen and you watch the layout rearrange. `renderMetrics` degrades
 gracefully for the nonlinear model, which has no `pca_vs_trained_gap_pct`.
 
-The **Opposites** toggle draws each selected word's *least* similar corpus
+The **Least similar** toggle draws each selected word's least-similar corpus
 words (`opposites_384` from the API) as muted grey vectors, plus a third
 column in the neighbor drawer. It carries an explicit caveat in the UI:
 MiniLM embeddings occupy a narrow positive cone, so pairwise cosine bottoms
-out around 0.04 and never goes negative — "opposite" means most unrelated,
-never an antonym.
+out around 0.04 and never goes negative — these are the most *unrelated*
+words, never antonyms. The control is deliberately not called "opposites":
+nothing in this space is opposite.
+
+## Plane projections & axis-aligned views
+
+The **Plane projections** toggle (`scene3D.setProjections`) reveals three
+faint grid walls at the bounding box and drops a dashed perpendicular from
+each word onto all three, with a ghost marker where it lands. Those are the
+exact 90° orthographic projections — the same quantity the three Canvas2D
+panels plot, drawn in place so you can see where a word's x, y and z
+components actually come from.
+
+The **View** buttons (`scene3D.setView`) snap the camera to an exact
+axis-aligned position: `x·y` looks straight down z, `x·z` down y, `y·z` down
+x, and `3D` returns to the default three-quarter angle. Snapping disables
+auto-rotate and preserves the current zoom distance. Viewed head-on, the 3D
+stage reproduces the matching side panel exactly — the quickest way to
+convince yourself the panels and the 3D view agree.
+
+Both settings survive a model switch: `buildViews()` re-applies them after
+rebuilding the scene.
 
 The empty-state hint hides as soon as the stage has content — either user
 words *or* the corpus cloud — so text never overlays the point cloud.

@@ -104,6 +104,15 @@ html, body {
   opacity: 0.85;
   margin-top: 1px;
 }
+.seg-sm { flex: 1; padding: 2px; }
+.seg-sm button { padding: 5px 4px; font-size: 0.72rem; }
+.view-row { display: flex; align-items: center; gap: 8px; }
+.view-label {
+  font-size: 0.8rem;
+  color: var(--text-2);
+  flex: none;
+}
+
 .model-detail {
   color: var(--text-3);
   font-size: 0.7rem;

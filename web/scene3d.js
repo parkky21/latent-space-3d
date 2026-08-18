@@ -134,7 +134,40 @@ export function createScene3D(container, cloudPoints) {
   scene.add(cloudMesh);
 
   const userGroup = new THREE.Group();
-  scene.add(userGroup);
+  const projGroup = new THREE.Group();
+  scene.add(userGroup, projGroup);
+
+  const R = 1.6;              // wall distance -- matches the axes/equator ring
+  let showProjections = false;
+  let lastArgs = [[], null, []];
+
+  // faint walls so the 90-degree drop lines land on something visible
+  const wallMat = new THREE.MeshBasicMaterial({
+    color: 0x141926, side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false,
+  });
+  const walls = new THREE.Group();
+  const wallXY = new THREE.Mesh(new THREE.PlaneGeometry(2 * R, 2 * R), wallMat);
+  wallXY.position.z = -R;
+  const wallXZ = new THREE.Mesh(new THREE.PlaneGeometry(2 * R, 2 * R), wallMat);
+  wallXZ.rotation.x = Math.PI / 2;
+  wallXZ.position.y = -R;
+  const wallYZ = new THREE.Mesh(new THREE.PlaneGeometry(2 * R, 2 * R), wallMat);
+  wallYZ.rotation.y = Math.PI / 2;
+  wallYZ.position.x = -R;
+  walls.add(wallXY, wallXZ, wallYZ);
+  // iterate a snapshot: walls.add() below mutates walls.children
+  for (const w of [wallXY, wallXZ, wallYZ]) {
+    const grid = new THREE.GridHelper(2 * R, 12, 0x232a3b, 0x1b2130);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.5;
+    grid.rotation.copy(w.rotation);
+    if (w === wallXY) grid.rotation.x = Math.PI / 2;
+    if (w === wallYZ) grid.rotation.z = Math.PI / 2;
+    grid.position.copy(w.position);
+    walls.add(grid);
+  }
+  walls.visible = false;
+  scene.add(walls);
 
   function render() {
     controls.update();
@@ -155,7 +188,9 @@ export function createScene3D(container, cloudPoints) {
   // opposites: [{word, xyz}] -- the most *dissimilar* words to the selected
   // one, drawn only when the user turns the toggle on.
   function update(userWords, selectedId, opposites) {
+    lastArgs = [userWords, selectedId, opposites];
     userGroup.clear();
+    projGroup.clear();
 
     for (const w of userWords) {
       const isSel = w.id === selectedId;
@@ -187,6 +222,36 @@ export function createScene3D(container, cloudPoints) {
       userGroup.add(label);
     }
 
+    if (showProjections) {
+      for (const w of userWords) {
+        const pos = toWorld(w.xyz);
+        // one perpendicular drop to each coordinate plane -- these are the
+        // exact 90-degree orthographic projections the side panels show
+        const targets = [
+          new THREE.Vector3(pos.x, pos.y, -R),   // onto x-y wall
+          new THREE.Vector3(pos.x, -R, pos.z),   // onto x-z floor
+          new THREE.Vector3(-R, pos.y, pos.z),   // onto y-z wall
+        ];
+        for (const t of targets) {
+          const line = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([pos, t]),
+            new THREE.LineDashedMaterial({
+              color: w.color, transparent: true, opacity: 0.45, dashSize: 0.05, gapSize: 0.04,
+            })
+          );
+          line.computeLineDistances();
+          projGroup.add(line);
+
+          const ghost = new THREE.Mesh(
+            new THREE.SphereGeometry(0.022, 10, 10),
+            new THREE.MeshBasicMaterial({ color: w.color, transparent: true, opacity: 0.75 })
+          );
+          ghost.position.copy(t);
+          projGroup.add(ghost);
+        }
+      }
+    }
+
     for (const o of opposites || []) {
       const pos = toWorld(o.xyz);
       const len = pos.length();
@@ -216,5 +281,31 @@ export function createScene3D(container, cloudPoints) {
     cloudMesh.visible = visible;
   }
 
-  return { update, setCloudVisible };
+  function setProjections(visible) {
+    showProjections = visible;
+    walls.visible = visible;
+    update(...lastArgs);
+  }
+
+  // Snap the camera to an exact axis-aligned view so a plane reads flat --
+  // 'free' just re-enables orbiting from the default three-quarter angle.
+  const VIEWS = {
+    'x·y': new THREE.Vector3(0, 0, 1),
+    'x·z': new THREE.Vector3(0, 1, 0.0001),
+    'y·z': new THREE.Vector3(1, 0, 0),
+    '3D': HOME.clone().normalize(),
+  };
+
+  function setView(name) {
+    const dir = VIEWS[name] || VIEWS['3D'];
+    const dist = camera.position.distanceTo(controls.target) || HOME.length();
+    controls.autoRotate = false;
+    controls.target.set(0, 0, 0);
+    camera.position.copy(dir.clone().multiplyScalar(dist));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(0, 0, 0);
+    controls.update();
+  }
+
+  return { update, setCloudVisible, setProjections, setView, views: Object.keys(VIEWS) };
 }
