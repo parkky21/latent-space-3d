@@ -184,8 +184,25 @@ button:disabled { opacity: 0.5; cursor: default; }
   border-bottom: 1px solid var(--border);
 }
 
-#view-3d { height: 480px; display: flex; flex-direction: column; }
+#view-3d {
+  height: min(78vh, 820px);
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px -20px rgba(0,0,0,0.6);
+}
 #three-container { flex: 1; }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.checkbox-row input { accent-color: var(--accent); cursor: pointer; }
 
 #planes {
   display: grid;

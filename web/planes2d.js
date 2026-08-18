@@ -37,6 +37,7 @@ export function createPlane(canvas, axes, cloudPoints, onHover, onClick) {
 
   let currentUserWords = [];
   let currentSelectedId = null;
+  let showCloud = true;
 
   function draw() {
     ctx.clearRect(0, 0, size, size);
@@ -55,15 +56,17 @@ export function createPlane(canvas, axes, cloudPoints, onHover, onClick) {
     ctx.fillText(AXIS_LABEL[aj], ox - 4, pad - 8);
 
     // background cloud
-    for (const p of cloudPoints) {
-      const [x, y] = toPx(p.xyz[ai], p.xyz[aj]);
-      ctx.fillStyle = CEFR_COLORS[p.cefr] ?? '#718096';
-      ctx.globalAlpha = 0.35;
-      ctx.beginPath();
-      ctx.arc(x, y, 1.4, 0, Math.PI * 2);
-      ctx.fill();
+    if (showCloud) {
+      for (const p of cloudPoints) {
+        const [x, y] = toPx(p.xyz[ai], p.xyz[aj]);
+        ctx.fillStyle = CEFR_COLORS[p.cefr] ?? '#718096';
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
     // user markers
     for (const w of currentUserWords) {
@@ -115,6 +118,10 @@ export function createPlane(canvas, axes, cloudPoints, onHover, onClick) {
     update(userWords, selectedId) {
       currentUserWords = userWords;
       currentSelectedId = selectedId;
+      draw();
+    },
+    setCloudVisible(visible) {
+      showCloud = visible;
       draw();
     },
   };

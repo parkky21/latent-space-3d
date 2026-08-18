@@ -9,6 +9,7 @@ const state = {
   selectedId: null,
   nextColorIdx: 0,
   nextId: 1,
+  showCloud: false,
 };
 
 let scene3D = null;
@@ -173,6 +174,7 @@ async function init() {
   renderMetrics(metrics);
 
   scene3D = createScene3D(document.getElementById('three-container'), state.cloud);
+  scene3D.setCloudVisible(state.showCloud);
 
   const selectHandler = (id) => {
     if (id == null) return;
@@ -183,6 +185,15 @@ async function init() {
   planes.xy = createPlane(document.getElementById('plane-xy'), [0, 1], state.cloud, null, selectHandler);
   planes.xz = createPlane(document.getElementById('plane-xz'), [0, 2], state.cloud, null, selectHandler);
   planes.yz = createPlane(document.getElementById('plane-yz'), [1, 2], state.cloud, null, selectHandler);
+  for (const key of Object.keys(planes)) planes[key].setCloudVisible(state.showCloud);
+
+  const cloudToggle = document.getElementById('cloud-toggle');
+  cloudToggle.checked = state.showCloud;
+  cloudToggle.addEventListener('change', () => {
+    state.showCloud = cloudToggle.checked;
+    scene3D.setCloudVisible(state.showCloud);
+    for (const key of Object.keys(planes)) planes[key].setCloudVisible(state.showCloud);
+  });
 
   document.getElementById('add-btn').addEventListener('click', addWords);
   document.getElementById('word-input').addEventListener('keydown', (e) => {
