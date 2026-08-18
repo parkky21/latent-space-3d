@@ -21,17 +21,21 @@
     <div class="empty-card">
       <h2>Type words to drop them into the latent space</h2>
       <p>Each word is embedded by all-MiniLM-L6-v2 (384 dims), then squeezed
-      to 3 dims by the trained W<sub>down</sub> matrix. Select a word to see
-      what the squeeze destroyed.</p>
+      to 3 dims by the trained encoder. Switch between the linear and
+      nonlinear models to see how differently each one arranges the same
+      words. Select a word to see what the squeeze destroyed.</p>
     </div>
   </div>
 
   <header class="hud" id="hud-brand">
     <h1>latent&#8209;space</h1>
-    <span class="sub">384d&nbsp;→&nbsp;3d linear autoencoder</span>
+    <span class="sub" id="brand-sub">384d&nbsp;→&nbsp;3d autoencoder</span>
   </header>
 
   <aside class="hud" id="hud-left">
+    <div id="model-toggle" class="seg" role="group" aria-label="Model"></div>
+    <div id="model-detail" class="model-detail"></div>
+
     <div class="field-row">
       <input id="word-input" type="text" placeholder="king, queen, banana…" autocomplete="off" spellcheck="false" />
       <button id="add-btn" title="Add words">Add</button>
@@ -43,6 +47,11 @@
     <label class="checkbox-row">
       <input type="checkbox" id="cloud-toggle" />
       <span>Corpus cloud <span class="hint">(8,652 words)</span></span>
+    </label>
+
+    <label class="checkbox-row">
+      <input type="checkbox" id="opposite-toggle" />
+      <span>Opposites <span class="hint">(least similar words)</span></span>
     </label>
 
     <div id="cefr-legend" class="hidden">
@@ -77,6 +86,11 @@
       <div class="nb-col">
         <h3>After the squeeze — 3&nbsp;dims</h3>
         <ol id="nb-3d"></ol>
+      </div>
+      <div class="nb-col hidden" id="nb-opp-col">
+        <h3><span class="link-swatch opp"></span>Least similar — 384&nbsp;dims</h3>
+        <ol id="nb-opp"></ol>
+        <p class="opp-note"></p>
       </div>
     </div>
   </section>

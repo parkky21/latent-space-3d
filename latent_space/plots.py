@@ -33,18 +33,23 @@ def plot_loss_curve(log_csv: str, metrics_json: str, out_path: str) -> None:
     train_mse = [float(r["train_mse"]) for r in rows]
     val_mse = [float(r["val_mse"]) for r in rows]
     metrics = json.load(open(metrics_json))
-    pca_mse = metrics["pca_baseline_mse"]
+    # Only the linear model has a closed-form optimum to plot against.
+    pca_mse = metrics.get("pca_baseline_mse")
     best_epoch = metrics["best_epoch"]
     best_val = val_mse[epochs.index(best_epoch)]
 
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(epochs, train_mse, label="train MSE", color="#3182ce")
     ax.plot(epochs, val_mse, label="val MSE", color="#dd6b20")
-    ax.axhline(pca_mse, color="#2d3748", linestyle="--", linewidth=1, label="exact PCA MSE (train)")
+    if pca_mse is not None:
+        ax.axhline(pca_mse, color="#2d3748", linestyle="--", linewidth=1, label="exact PCA MSE (train)")
     ax.scatter([best_epoch], [best_val], color="#c53030", zorder=5, label=f"restored best (epoch {best_epoch})")
     ax.set_xlabel("epoch")
     ax.set_ylabel("MSE")
-    ax.set_title("Training loss vs. exact PCA optimum")
+    ax.set_title(
+        "Training loss vs. exact PCA optimum" if pca_mse is not None
+        else "Training loss (no closed-form optimum exists for this model)"
+    )
     ax.legend()
     fig.tight_layout()
     fig.savefig(out_path, dpi=150)

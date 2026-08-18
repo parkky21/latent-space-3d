@@ -1,0 +1,10 @@
+metric,value
+n_train,7787
+n_val,865
+best_epoch,341
+stopped_epoch,491
+val_mse_mean,0.0018587104277685285
+val_mse_median,0.0018536787247285247
+val_cosine_mean,0.5342772006988525
+val_cosine_median,0.5378166437149048
+explained_variance_ratio_k3,0.08633178472518921

@@ -86,6 +86,26 @@ cloud uses a sequential single-hue blue ramp (dim = A1 → bright = C2);
 user words get categorical accents validated for the dark surface, and every
 word always carries a direct label so identity is never color-alone.
 
+## Model toggle & the opposites layer
+
+The sidebar's segmented control switches between the trained models. On
+switch, `loadModel(key)` refetches `/api/cloud?model=…` and
+`/api/metrics?model=…`, rebuilds every view against the new cloud, and
+**re-projects any words already on screen** through the newly selected
+encoder (one `/api/project` call with the same texts) — so the same words
+stay on screen and you watch the layout rearrange. `renderMetrics` degrades
+gracefully for the nonlinear model, which has no `pca_vs_trained_gap_pct`.
+
+The **Opposites** toggle draws each selected word's *least* similar corpus
+words (`opposites_384` from the API) as muted grey vectors, plus a third
+column in the neighbor drawer. It carries an explicit caveat in the UI:
+MiniLM embeddings occupy a narrow positive cone, so pairwise cosine bottoms
+out around 0.04 and never goes negative — "opposite" means most unrelated,
+never an antonym.
+
+The empty-state hint hides as soon as the stage has content — either user
+words *or* the corpus cloud — so text never overlays the point cloud.
+
 ## Extending
 
 - **New coloring mode** (e.g. shade the background cloud by `cos` /

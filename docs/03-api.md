@@ -6,6 +6,12 @@ needed at serve time). Also mounts `web/` as static files at `/`.
 
 Base URL when running locally: `http://localhost:8000`
 
+**Every endpoint takes a `model` parameter** (`linear` or `nonlinear`,
+default `linear`) — as a query string on the GETs, and as a body field on
+`POST /api/project`. `GET /api/models` lists what's loaded. Both models
+share the same corpus and 384-dim embeddings, so only the 3-dim projection
+differs.
+
 ## `GET /api/cloud`
 
 The full background point cloud (all 8,652 corpus words), gzip-compressed
@@ -111,6 +117,12 @@ Comparing these two lists is the point of the whole project: for most
 words they barely overlap, because 3 dimensions cannot preserve the
 384-dim neighborhood structure. See
 [`01-how-it-works.md`](01-how-it-works.md) for why.
+
+`opposites_384` — the 8 corpus words *least* similar to this one in 384-dim
+space. Despite the name, these are **not antonyms**: MiniLM embeddings all
+sit in a narrow positive cone, so pairwise cosine bottoms out around 0.04
+and never goes negative. The "opposite" of `king` is `remittance`
+(sim 0.040), not `peasant`. The UI surfaces this caveat directly.
 
 `in_corpus` is `true` if the exact text string was part of the training
 corpus (its `xyz` will then match the corresponding row in `data/cloud.csv`

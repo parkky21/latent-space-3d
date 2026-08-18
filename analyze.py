@@ -1,10 +1,17 @@
 """Read artifacts/data -> write every CSV, figure, and the report into analysis/.
 
 Separate from train.py so analysis can be re-run without retraining.
-Entry point: `uv run analyze.py`.
+Runs for either trained model:
+
+    uv run analyze.py                  # linear   -> analysis/
+    uv run analyze.py --model nonlinear  # nonlinear -> analysis/nonlinear/
+
+The linear model's outputs keep their original top-level paths; the
+nonlinear model's mirror them inside analysis/nonlinear/.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -15,12 +22,23 @@ from latent_space import plots as P
 
 DATA = Path("data")
 ARTIFACTS = Path("artifacts")
-OUT = Path("analysis")
-FIGS = OUT / "figures"
 
-CLOUD_CSV = DATA / "cloud.csv"
-LOG_CSV = DATA / "training_log.csv"
-METRICS_JSON = ARTIFACTS / "metrics.json"
+MODELS = {
+    "linear": {
+        "cloud": DATA / "cloud.csv",
+        "log": DATA / "training_log.csv",
+        "metrics": ARTIFACTS / "metrics.json",
+        "out": Path("analysis"),
+        "title": "linear (W_down / W_up, no activation)",
+    },
+    "nonlinear": {
+        "cloud": DATA / "cloud_nonlinear.csv",
+        "log": DATA / "training_log_nonlinear.csv",
+        "metrics": ARTIFACTS / "metrics_nonlinear.json",
+        "out": Path("analysis/nonlinear"),
+        "title": "nonlinear (384->128->3->128->384, GELU)",
+    },
+}
 
 
 def _read_csv(path) -> list[dict]:
@@ -39,9 +57,11 @@ def write_summary_metrics(metrics: dict, out_path: Path) -> None:
         "val_cosine_mean": metrics["val_cosine_mean"],
         "val_cosine_median": metrics["val_cosine_median"],
         "explained_variance_ratio_k3": metrics["explained_variance_ratio"],
-        "pca_baseline_mse": metrics["pca_baseline_mse"],
-        "pca_vs_trained_gap_pct": metrics["pca_vs_trained_gap_pct"],
     }
+    # Only the linear model has a closed-form optimum to compare against.
+    if "pca_baseline_mse" in metrics:
+        flat["pca_baseline_mse"] = metrics["pca_baseline_mse"]
+        flat["pca_vs_trained_gap_pct"] = metrics["pca_vs_trained_gap_pct"]
     with open(out_path, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["metric", "value"])
@@ -76,47 +96,90 @@ def write_per_word_metrics(cloud_rows: list[dict], overlaps, sample_idx, out_pat
 def write_report(metrics: dict, out_path: Path) -> None:
     ev = metrics["explained_variance_ratio"]
     cos = metrics["val_cosine_mean"]
-    gap = metrics["pca_vs_trained_gap_pct"]
-    spec = metrics["spectrum_top20"]
-    cum20 = spec[-1]["cumulative_var"]
+    is_linear = "pca_vs_trained_gap_pct" in metrics
+    arch = metrics.get("architecture", "384 → 3 → 384, two matrices, no activation")
 
-    md = f"""# Analysis report — MiniLM 384D → 3D linear autoencoder
-
-## Headline numbers
-
-- **Explained variance at k=3: {ev:.1%}.** Three dimensions capture only
+    if is_linear:
+        gap = metrics["pca_vs_trained_gap_pct"]
+        title = "MiniLM 384D → 3D linear autoencoder"
+        headline = f"""- **Explained variance at k=3: {ev:.1%}.** Three dimensions capture only
   {ev:.1%} of the variance in MiniLM's 384-dim embedding space. This is a
   hard mathematical ceiling, not a training shortfall: a linear
   encoder/decoder pair's best possible solution is exactly PCA, and the
   trained matrices land within {gap:.3f}% of the exact PCA MSE — training
-  converged to the optimum.
+  converged to the optimum."""
+    else:
+        title = "MiniLM 384D → 3D nonlinear autoencoder"
+        headline = f"""- **Architecture: `{arch}`.**
+- **Explained variance at k=3: {ev:.1%}.** Adding a GELU nonlinearity lets
+  the encoder bend, recovering more than the linear model's ~6.3% — but the
+  3-dim bottleneck still dominates by a wide margin.
+- Unlike the linear model, there is **no closed-form optimum** to verify
+  against here: this loss surface is nonconvex, so a smooth-looking training
+  curve is not proof of a good solution. (An earlier run of this same
+  architecture collapsed silently under weight decay — see
+  [`../architecture_comparison.md`](../architecture_comparison.md).)"""
+
+    spec = metrics.get("spectrum_top20")
+    if spec:
+        cum20 = spec[-1]["cumulative_var"]
+        spectrum_note = (
+            f"- Even generously extending to k=20 dimensions only recovers\n"
+            f"  **{cum20:.1%}** of variance — MiniLM's embedding space is close to\n"
+            f"  isotropic (variance spread evenly across many directions), which is\n"
+            f"  actually a *good* property for retrieval quality but a bad one for\n"
+            f"  low-dimensional compression.\n"
+        )
+    else:
+        spectrum_note = (
+            "- The PCA variance spectrum is a property of the *data*, not of any\n"
+            "  model, so it is reported once in the linear run\n"
+            "  ([`../spectrum.csv`](../spectrum.csv),\n"
+            "  [`../figures/02_variance_spectrum.png`](../figures/02_variance_spectrum.png))\n"
+            "  rather than duplicated here.\n"
+        )
+
+    if is_linear:
+        fig01_note = (
+            "**01 — Loss curve.** Training and validation MSE per epoch, with the\n"
+            "exact PCA MSE as a reference line and the restored best epoch marked.\n"
+            "The trained curve settles onto the PCA line, confirming convergence;\n"
+            "the marker shows early stopping restored the best-observed weights\n"
+            "rather than whatever the final epoch left behind.\n"
+        )
+        fig02_block = (
+            "\n![Variance spectrum](figures/02_variance_spectrum.png)\n\n"
+            "**02 — Variance spectrum.** The most direct picture of the bottleneck:\n"
+            "each bar is one principal component's share of variance, the red line\n"
+            "is the running total. k=3 is marked — this is the single number that\n"
+            "explains why reconstruction can't be near-perfect.\n"
+        )
+    else:
+        fig01_note = (
+            "**01 — Loss curve.** Training and validation MSE per epoch, with the\n"
+            "restored best epoch marked. There is no PCA reference line here: this\n"
+            "model is nonconvex and has no closed-form optimum to plot against.\n"
+            "A smooth curve confirms training was *stable*, not that it found the\n"
+            "best available solution — the two are easy to confuse.\n"
+        )
+        fig02_block = ""
+
+    md = f"""# Analysis report — {title}
+
+## Headline numbers
+
+{headline}
 - **Mean reconstruction cosine similarity: {cos:.3f}** on held-out words.
   Cosine looks more forgiving than the variance number because MiniLM
   embeddings share a large common component that even a crude reconstruction
   partially matches.
-- Even generously extending to k=20 dimensions only recovers
-  **{cum20:.1%}** of variance — MiniLM's embedding space is close to
-  isotropic (variance spread evenly across many directions), which is
-  actually a *good* property for retrieval quality but a bad one for
-  low-dimensional linear compression.
-
+{spectrum_note}
 ## Figures
 
 ![Loss curve](figures/01_loss_curve.png)
 
-**01 — Loss curve.** Training and validation MSE per epoch, with the exact
-PCA MSE as a reference line and the restored best epoch marked. The trained
-curve settles onto the PCA line, confirming convergence; the marker shows
-early stopping restored the best-observed weights rather than whatever the
-final epoch left behind.
-
-![Variance spectrum](figures/02_variance_spectrum.png)
-
-**02 — Variance spectrum.** The most direct picture of the bottleneck: each
-bar is one principal component's share of variance, the red line is the
-running total. k=3 is marked — this is the single number that explains why
-reconstruction can't be near-perfect.
-
+{fig01_note}
+{fig02_block}
 ![Cosine histogram](figures/03_cosine_histogram.png)
 
 **03 — Cosine similarity distribution.** Not just the mean — the full spread
@@ -166,32 +229,53 @@ never hidden from anyone using the app.
     out_path.write_text(md)
 
 
+def run(model_key: str) -> None:
+    spec = MODELS[model_key]
+    cloud_csv, log_csv, metrics_json = spec["cloud"], spec["log"], spec["metrics"]
+    out, figs = spec["out"], spec["out"] / "figures"
+
+    missing = [str(p) for p in (cloud_csv, log_csv, metrics_json) if not p.exists()]
+    if missing:
+        raise SystemExit(
+            f"Missing {missing} -- run the matching training script first "
+            f"(`uv run train.py` for linear, `uv run train_nonlinear.py` for nonlinear)."
+        )
+
+    figs.mkdir(parents=True, exist_ok=True)
+    metrics = json.loads(metrics_json.read_text())
+    cloud_rows = _read_csv(cloud_csv)
+
+    print(f"== {model_key}: {spec['title']} ==")
+    print("-- CSVs --")
+    write_summary_metrics(metrics, out / "summary_metrics.csv")
+    write_cefr_breakdown(metrics, out / "cefr_breakdown.csv")
+    # The PCA spectrum is a property of the DATA, not of any model, so it is
+    # only emitted once (with the linear run) rather than duplicated.
+    if "spectrum_top20" in metrics:
+        write_spectrum(metrics, out / "spectrum.csv")
+
+    print("-- figures --")
+    P.plot_loss_curve(str(log_csv), str(metrics_json), str(figs / "01_loss_curve.png"))
+    if "spectrum_top20" in metrics:
+        P.plot_variance_spectrum(str(metrics_json), str(figs / "02_variance_spectrum.png"))
+    P.plot_cosine_histogram(str(cloud_csv), str(figs / "03_cosine_histogram.png"))
+    P.plot_cefr_breakdown(str(metrics_json), str(figs / "04_cefr_breakdown.png"), str(cloud_csv))
+    P.plot_cloud_planes(str(cloud_csv), str(figs / "05_cloud_planes.png"))
+    P.plot_cloud_3d(str(cloud_csv), str(figs / "06_cloud_3d.png"))
+    P.plot_distance_distortion(str(cloud_csv), str(figs / "07_distance_distortion.png"))
+    overlaps, sample_idx = P.plot_neighbor_overlap(str(cloud_csv), str(figs / "08_neighbor_overlap.png"))
+    print(f"   mean neighbor overlap@10 = {overlaps.mean():.4f}")
+
+    write_per_word_metrics(cloud_rows, overlaps, sample_idx, out / "per_word_metrics.csv")
+
+    print("-- report --")
+    write_report(metrics, out / "report.md")
+    print(f"done -> {out}/\n")
+
+
 if __name__ == "__main__":
-    FIGS.mkdir(parents=True, exist_ok=True)
-    metrics = json.loads(METRICS_JSON.read_text())
-    cloud_rows = _read_csv(CLOUD_CSV)
-
-    print("== writing CSVs ==")
-    write_summary_metrics(metrics, OUT / "summary_metrics.csv")
-    write_cefr_breakdown(metrics, OUT / "cefr_breakdown.csv")
-    write_spectrum(metrics, OUT / "spectrum.csv")
-
-    print("== figures 1-6 ==")
-    P.plot_loss_curve(str(LOG_CSV), str(METRICS_JSON), str(FIGS / "01_loss_curve.png"))
-    P.plot_variance_spectrum(str(METRICS_JSON), str(FIGS / "02_variance_spectrum.png"))
-    P.plot_cosine_histogram(str(CLOUD_CSV), str(FIGS / "03_cosine_histogram.png"))
-    P.plot_cefr_breakdown(str(METRICS_JSON), str(FIGS / "04_cefr_breakdown.png"), str(CLOUD_CSV))
-    P.plot_cloud_planes(str(CLOUD_CSV), str(FIGS / "05_cloud_planes.png"))
-    P.plot_cloud_3d(str(CLOUD_CSV), str(FIGS / "06_cloud_3d.png"))
-
-    print("== figures 7-8 (pairwise, uses embeddings.npz) ==")
-    P.plot_distance_distortion(str(CLOUD_CSV), str(FIGS / "07_distance_distortion.png"))
-    overlaps, sample_idx = P.plot_neighbor_overlap(str(CLOUD_CSV), str(FIGS / "08_neighbor_overlap.png"))
-    print(f"mean neighbor overlap@10 = {overlaps.mean():.3f}")
-
-    write_per_word_metrics(cloud_rows, overlaps, sample_idx, OUT / "per_word_metrics.csv")
-
-    print("== report ==")
-    write_report(metrics, OUT / "report.md")
-
-    print("done -> analysis/")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--model", choices=[*MODELS, "all"], default="linear")
+    args = ap.parse_args()
+    for key in (list(MODELS) if args.model == "all" else [args.model]):
+        run(key)

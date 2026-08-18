@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from '/vendor/OrbitControls.js';
 
 // CEFR is ordered data -> sequential single-hue ramp (dim = easy, bright = hard)
+const OPPOSITE_COLOR = 0x9aa1b4;   // muted grey -- these are context, not the subject
+const OPPOSITE_CSS = '#c3c8d6';
+
 export const CEFR_RAMP = {
   A1: '#2c4a7d', A2: '#3a62a3', B1: '#4a7bc4',
   B2: '#6295dd', C1: '#86b3ef', C2: '#b3d3fa',
@@ -149,7 +152,9 @@ export function createScene3D(container, cloudPoints) {
   });
   resizeObserver.observe(container);
 
-  function update(userWords, selectedId) {
+  // opposites: [{word, xyz}] -- the most *dissimilar* words to the selected
+  // one, drawn only when the user turns the toggle on.
+  function update(userWords, selectedId, opposites) {
     userGroup.clear();
 
     for (const w of userWords) {
@@ -179,6 +184,30 @@ export function createScene3D(container, cloudPoints) {
 
       const label = makeLabelSprite(w.text, w.color);
       label.position.set(pos.x, pos.y + 0.12, pos.z);
+      userGroup.add(label);
+    }
+
+    for (const o of opposites || []) {
+      const pos = toWorld(o.xyz);
+      const len = pos.length();
+      if (len > 1e-6) {
+        const arrow = new THREE.ArrowHelper(
+          pos.clone().normalize(), new THREE.Vector3(0, 0, 0), len, OPPOSITE_COLOR, 0.05, 0.026
+        );
+        arrow.line.material.transparent = true;
+        arrow.line.material.opacity = 0.4;
+        arrow.cone.material.transparent = true;
+        arrow.cone.material.opacity = 0.55;
+        userGroup.add(arrow);
+      }
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.022, 12, 12),
+        new THREE.MeshBasicMaterial({ color: OPPOSITE_COLOR })
+      );
+      dot.position.copy(pos);
+      userGroup.add(dot);
+      const label = makeLabelSprite(o.word, OPPOSITE_CSS, { small: true });
+      label.position.set(pos.x, pos.y + 0.06, pos.z);
       userGroup.add(label);
     }
   }

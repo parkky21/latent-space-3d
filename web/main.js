@@ -12,10 +12,19 @@ const state = {
   nextColorIdx: 0,
   nextId: 1,
   showCloud: false,
+  showOpposites: false,
+  model: 'linear',
+  modelList: [],
 };
 
 let scene3D = null;
-const planes = {};
+let planes = {};
+
+const PLANE_DEFS = [
+  ['xy', 'plane-xy', [0, 1]],
+  ['xz', 'plane-xz', [0, 2]],
+  ['yz', 'plane-yz', [1, 2]],
+];
 
 async function fetchJSON(url, opts) {
   const res = await fetch(url, opts);
@@ -33,11 +42,26 @@ function selectedWord() {
 
 function refreshViews() {
   const sel = selectedWord();
-  if (scene3D) scene3D.update(state.userWords, state.selectedId);
+  const opposites = state.showOpposites && sel ? resolveOpposites(sel) : [];
+  if (scene3D) scene3D.update(state.userWords, state.selectedId, opposites);
   for (const key of Object.keys(planes)) planes[key].update(state.userWords, state.selectedId);
   renderWordList();
   renderNeighborPanel(sel);
-  document.getElementById('empty-hint').classList.toggle('hidden', state.userWords.length > 0);
+  // the hint is only for a genuinely empty stage -- the corpus cloud counts
+  // as content, so don't overlay text on top of it
+  const stageEmpty = state.userWords.length === 0 && !state.showCloud;
+  document.getElementById('empty-hint').classList.toggle('hidden', !stageEmpty);
+}
+
+// Map a word's least-similar 384-dim words onto their 3-dim coordinates.
+function resolveOpposites(sel, limit = 6) {
+  const out = [];
+  for (const n of sel.opposites_384 || []) {
+    const p = state.cloudByWord.get(n.word);
+    if (p) out.push({ word: n.word, xyz: p.xyz, sim: n.sim });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 function renderWordList() {
@@ -94,6 +118,20 @@ function renderNeighborPanel(sel) {
   };
   fill('nb-384', sel.neighbors_384, set3d, 'sim', 'sim');
   fill('nb-3d', sel.neighbors_3d, set384, 'dist', 'dist');
+
+  const oppCol = document.getElementById('nb-opp-col');
+  oppCol.classList.toggle('hidden', !state.showOpposites);
+  if (state.showOpposites) {
+    const opp = (sel.opposites_384 || []).slice(0, 7);
+    document.getElementById('nb-opp').innerHTML = opp
+      .map((n) => `<li>${escapeHtml(n.word)} <span class="metric">sim ${n.sim.toFixed(3)}</span></li>`)
+      .join('');
+    const lowest = opp.length ? opp[0].sim : 0;
+    oppCol.querySelector('.opp-note').textContent =
+      `Not antonyms. MiniLM embeddings all sit in a narrow positive cone — the `
+      + `lowest similarity to "${sel.text}" anywhere in the corpus is ${lowest.toFixed(3)}, `
+      + `never negative. "Opposite" here means most unrelated, not opposite in meaning.`;
+  }
 }
 
 function escapeHtml(s) {
@@ -113,7 +151,7 @@ async function addWords() {
     const { results } = await fetchJSON('/api/project', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts }),
+      body: JSON.stringify({ texts, model: state.model }),
     });
     let lastId = state.selectedId;
     for (const r of results) {
@@ -136,19 +174,29 @@ async function addWords() {
 function renderMetrics(m) {
   const body = document.getElementById('metrics-body');
   const pct = (x) => (x * 100).toFixed(1) + '%';
+  // pca_vs_trained_gap_pct only exists for the linear model -- the nonlinear
+  // one has no closed-form optimum to compare against.
+  const hasPca = typeof m.pca_vs_trained_gap_pct === 'number';
+  const pcaRow = hasPca
+    ? `<div>trained vs PCA gap</div><div class="val">${m.pca_vs_trained_gap_pct.toFixed(3)}%</div>`
+    : '';
+  const note = hasPca
+    ? `Strictly linear — mathematically equivalent to PCA truncated at 3
+       components, and trained to within ${m.pca_vs_trained_gap_pct.toFixed(3)}% of that
+       optimum. The low explained variance is the hard cost of 3 dims, not a
+       training shortfall.`
+    : `Nonlinear (GELU) encoder/decoder. There is no closed-form optimum to
+       verify against here — unlike the linear model, this one can land in a
+       local minimum. It recovers more variance, but the 3-dim bottleneck
+       still dominates.`;
   body.innerHTML = `
     <div>explained variance (k=3)</div><div class="val">${pct(m.explained_variance_ratio)}</div>
     <div>mean cosine (val)</div><div class="val">${m.val_cosine_mean.toFixed(3)}</div>
     <div>mean MSE (val)</div><div class="val">${m.val_mse.toExponential(2)}</div>
-    <div>trained vs PCA gap</div><div class="val">${m.pca_vs_trained_gap_pct.toFixed(3)}%</div>
+    ${pcaRow}
     <div>best epoch / stopped</div><div class="val">${m.best_epoch} / ${m.stopped_epoch}</div>
     <div>train / val words</div><div class="val">${m.n_train} / ${m.n_val}</div>
-    <div class="note">
-      Strictly linear autoencoder — mathematically equivalent to PCA truncated
-      at 3 components, and trained to within ${m.pca_vs_trained_gap_pct.toFixed(3)}%
-      of that optimum. The low explained variance is the hard cost of 3 dims,
-      not a training shortfall.
-    </div>
+    <div class="note">${note}</div>
   `;
 }
 
@@ -159,27 +207,82 @@ function renderLegend() {
     .join('');
 }
 
-async function init() {
-  const [cloudResp, metrics] = await Promise.all([
-    fetchJSON('/api/cloud'),
-    fetchJSON('/api/metrics'),
-  ]);
-  state.cloud = cloudResp.points;
-  for (const p of state.cloud) state.cloudByWord.set(p.word, p);
-  renderMetrics(metrics);
-  renderLegend();
+const selectHandler = (id) => {
+  state.selectedId = id;
+  refreshViews();
+};
 
-  scene3D = createScene3D(document.getElementById('three-container'), state.cloud);
+// (Re)build every view against the currently loaded cloud.
+function buildViews() {
+  const container = document.getElementById('three-container');
+  container.innerHTML = '';
+  scene3D = createScene3D(container, state.cloud);
   scene3D.setCloudVisible(state.showCloud);
 
-  const selectHandler = (id) => {
-    state.selectedId = id;
+  planes = {};
+  for (const [key, elId, axes] of PLANE_DEFS) {
+    planes[key] = createPlane(document.getElementById(elId), axes, state.cloud, selectHandler);
+    planes[key].setCloudVisible(state.showCloud);
+  }
+}
+
+// Load a model's cloud + metrics, then re-project any words already added
+// so the same words are shown through the newly selected encoder.
+async function loadModel(key) {
+  const toggle = document.getElementById('model-toggle');
+  toggle.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try {
+    const [cloudResp, metrics] = await Promise.all([
+      fetchJSON(`/api/cloud?model=${encodeURIComponent(key)}`),
+      fetchJSON(`/api/metrics?model=${encodeURIComponent(key)}`),
+    ]);
+    state.model = key;
+    state.cloud = cloudResp.points;
+    state.cloudByWord = new Map(state.cloud.map((p) => [p.word, p]));
+    renderMetrics(metrics);
+    buildViews();
+
+    if (state.userWords.length) {
+      const texts = state.userWords.map((w) => w.text);
+      const { results } = await fetchJSON('/api/project', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts, model: key }),
+      });
+      // results come back in request order, so re-attach to the same chips
+      state.userWords = state.userWords.map((w, i) => ({ ...w, ...results[i] }));
+    }
+    renderModelToggle();
     refreshViews();
-  };
-  planes.xy = createPlane(document.getElementById('plane-xy'), [0, 1], state.cloud, selectHandler);
-  planes.xz = createPlane(document.getElementById('plane-xz'), [0, 2], state.cloud, selectHandler);
-  planes.yz = createPlane(document.getElementById('plane-yz'), [1, 2], state.cloud, selectHandler);
-  for (const key of Object.keys(planes)) planes[key].setCloudVisible(state.showCloud);
+  } finally {
+    toggle.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+  }
+}
+
+function renderModelToggle() {
+  const toggle = document.getElementById('model-toggle');
+  toggle.innerHTML = '';
+  for (const m of state.modelList) {
+    const btn = document.createElement('button');
+    btn.className = m.key === state.model ? 'active' : '';
+    btn.innerHTML = `${escapeHtml(m.label)}<span class="ev">${(m.explained_variance_ratio * 100).toFixed(1)}% variance</span>`;
+    btn.addEventListener('click', () => {
+      if (m.key !== state.model) loadModel(m.key).catch((e) => alert('Failed to switch model: ' + e.message));
+    });
+    toggle.appendChild(btn);
+  }
+  const active = state.modelList.find((m) => m.key === state.model);
+  document.getElementById('model-detail').textContent = active ? active.detail : '';
+  document.getElementById('brand-sub').textContent =
+    active ? `384d \u2192 3d \u00b7 ${active.label.toLowerCase()} autoencoder` : '';
+}
+
+async function init() {
+  const info = await fetchJSON('/api/models');
+  state.modelList = info.models;
+  state.model = info.default;
+  renderLegend();
+  await loadModel(state.model);
 
   const cloudToggle = document.getElementById('cloud-toggle');
   cloudToggle.checked = state.showCloud;
@@ -190,6 +293,14 @@ async function init() {
     scene3D.setCloudVisible(state.showCloud);
     for (const key of Object.keys(planes)) planes[key].setCloudVisible(state.showCloud);
     legend.classList.toggle('hidden', !state.showCloud);
+    refreshViews();
+  });
+
+  const oppToggle = document.getElementById('opposite-toggle');
+  oppToggle.checked = state.showOpposites;
+  oppToggle.addEventListener('change', () => {
+    state.showOpposites = oppToggle.checked;
+    refreshViews();
   });
 
   document.getElementById('add-btn').addEventListener('click', addWords);

@@ -16,24 +16,25 @@
   **24.9%** of variance — MiniLM's embedding space is close to
   isotropic (variance spread evenly across many directions), which is
   actually a *good* property for retrieval quality but a bad one for
-  low-dimensional linear compression.
+  low-dimensional compression.
 
 ## Figures
 
 ![Loss curve](figures/01_loss_curve.png)
 
-**01 — Loss curve.** Training and validation MSE per epoch, with the exact
-PCA MSE as a reference line and the restored best epoch marked. The trained
-curve settles onto the PCA line, confirming convergence; the marker shows
-early stopping restored the best-observed weights rather than whatever the
-final epoch left behind.
+**01 — Loss curve.** Training and validation MSE per epoch, with the
+exact PCA MSE as a reference line and the restored best epoch marked.
+The trained curve settles onto the PCA line, confirming convergence;
+the marker shows early stopping restored the best-observed weights
+rather than whatever the final epoch left behind.
+
 
 ![Variance spectrum](figures/02_variance_spectrum.png)
 
-**02 — Variance spectrum.** The most direct picture of the bottleneck: each
-bar is one principal component's share of variance, the red line is the
-running total. k=3 is marked — this is the single number that explains why
-reconstruction can't be near-perfect.
+**02 — Variance spectrum.** The most direct picture of the bottleneck:
+each bar is one principal component's share of variance, the red line
+is the running total. k=3 is marked — this is the single number that
+explains why reconstruction can't be near-perfect.
 
 ![Cosine histogram](figures/03_cosine_histogram.png)
 
